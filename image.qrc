@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/">
+        <file>shaderSource/source.frag</file>
+        <file>shaderSource/source.vert</file>
+        <file>picture/logo.png</file>
+    </qresource>
+</RCC>

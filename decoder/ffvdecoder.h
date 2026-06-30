@@ -1,0 +1,62 @@
+#ifndef FFVDECODER_H
+#define FFVDECODER_H
+
+
+#include<iostream>
+extern "C"
+{
+#include<libavformat/avformat.h>
+#include <libavcodec/avcodec.h>
+#include <libavutil/cpu.h>
+#include <libavutil/common.h>
+}
+#include<atomic>
+
+class FFVFrameQueue;
+class FFVResampler;
+
+struct FFVideoPars{
+    int width;
+    int height;
+    AVRational frameRate;
+    AVPixelFormat pixFmtEnum;
+    AVRational timeBase;
+};
+
+class FFVDecoder
+{
+public:
+    explicit FFVDecoder();
+    FFVDecoder(const FFVDecoder&) = delete;
+    FFVDecoder& operator=(const FFVDecoder&) = delete;
+    ~FFVDecoder();
+
+    void decode(AVPacket* packet);
+    void init(AVStream *stream_,FFVFrameQueue *frmQueue_);
+    void flushDecoder();
+    int getTotalSec();
+    FFVideoPars* getVideoPars();
+    void enqueueNull();
+
+    void wakeAllThread();
+    void stop();
+    void flushQueue();
+    void close();
+private:
+    void initResampler();
+    void initVideoPars(AVFrame* frame);
+    void printError(int ret);
+
+private:
+    AVCodecContext* codecCtx = nullptr;
+    AVStream* stream = nullptr;
+    FFVFrameQueue* frmQueue;
+    FFVideoPars* vPars = nullptr;
+    FFVideoPars* swsvPars = nullptr;
+    FFVResampler* resampler = nullptr;
+
+    std::atomic<bool>m_stop;
+};
+
+
+#endif
