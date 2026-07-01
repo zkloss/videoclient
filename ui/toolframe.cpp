@@ -18,7 +18,7 @@ void toolFrame::setVolumeSliderValue(int value)
 {
     ui->volumeHorizontalSlider->setValue(value);
     ui->volumeDisplay->setText(QString::number(value));
-    ui->volumeIcon->setText(value > 0 ? "🔊" : "🔇");
+    ui->volumeIcon->setText(value > 0 ? "VOL" : "MUTE");
 }
 
 void toolFrame::setPauseBtnStatus(bool status)
@@ -26,10 +26,10 @@ void toolFrame::setPauseBtnStatus(bool status)
     this->pauseStatus = status;
     if (pauseStatus) {
         ui->pauseBtn->setStyleSheet(toolFrameStyle::playButtonStytle);
-        ui->pauseBtn->setText("▶");
+        ui->pauseBtn->setText(QString(QChar(0x25B6)));
     } else {
         ui->pauseBtn->setStyleSheet(toolFrameStyle::pauseButtonStytle);
-        ui->pauseBtn->setText("⏸");
+        ui->pauseBtn->setText(QString(QChar(0x23F8)));
     }
 }
 
@@ -38,10 +38,10 @@ void toolFrame::setPauseBtnStyle()
     pauseStatus ^= 1;
     if (pauseStatus) {
         ui->pauseBtn->setStyleSheet(toolFrameStyle::playButtonStytle);
-        ui->pauseBtn->setText("▶");
+        ui->pauseBtn->setText(QString(QChar(0x25B6)));
     } else {
         ui->pauseBtn->setStyleSheet(toolFrameStyle::pauseButtonStytle);
-        ui->pauseBtn->setText("⏸");
+        ui->pauseBtn->setText(QString(QChar(0x23F8)));
     }
 }
 
@@ -53,6 +53,11 @@ int toolFrame::getVolumeSliderValue()
 QString toolFrame::getPauseBtnText()
 {
     return ui->pauseBtn->text();
+}
+
+bool toolFrame::isPaused() const
+{
+    return pauseStatus;
 }
 
 void toolFrame::hideConfigurationBtn()
@@ -177,7 +182,7 @@ void toolFrame::on_pauseBtn_clicked()
 void toolFrame::on_volumeHorizontalSlider_valueChanged(int value)
 {
     ui->volumeDisplay->setText(QString::number(value));
-    ui->volumeIcon->setText(value > 0 ? "🔊" : "🔇");
+    ui->volumeIcon->setText(value > 0 ? "VOL" : "MUTE");
     emit _volumeHorizontalSlider_valueChanged(value);
 }
 

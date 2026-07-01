@@ -16,6 +16,7 @@
 #include "render/ffarender.h"
 #include "render/ffvrender.h"
 #include "thread/ffdemuxerthread.h"
+#include <cmath>
 
 FFPlayerWindow::FFPlayerWindow(QWidget *parent)
     : QWidget(parent)
@@ -227,58 +228,50 @@ void FFPlayerWindow::applyImageFilters(uint8_t* yBuf, uint8_t* uBuf, uint8_t* vB
     int ySize = width * height;
     int uvSize = uvW * uvH;
 
-    // ===== 1. 亮度 =====
     if (filterBrightness != 50) {
-        int delta = (filterBrightness - 50) * 2;  // -100 ~ +100
+        int delta = (filterBrightness - 50) * 2;
         for (int i = 0; i < ySize; ++i) {
             int v = yBuf[i] + delta;
             yBuf[i] = static_cast<uint8_t>(v < 0 ? 0 : (v > 255 ? 255 : v));
         }
     }
 
-    // ===== 2. 对比度 =====
     if (filterContrast != 50) {
-        float factor = filterContrast / 50.0f;  // 0.0 ~ 2.0
+        float factor = filterContrast / 50.0f;
         for (int i = 0; i < ySize; ++i) {
             int v = static_cast<int>((yBuf[i] - 128) * factor + 128);
             yBuf[i] = static_cast<uint8_t>(v < 0 ? 0 : (v > 255 ? 255 : v));
         }
     }
 
-    // ===== 3. 饱和度 =====
     if (filterSaturation != 50) {
         float factor = filterSaturation / 50.0f;
         for (int i = 0; i < uvSize; ++i) {
             int u = static_cast<int>((uBuf[i] - 128) * factor + 128);
-            int v_ = static_cast<int>((vBuf[i] - 128) * factor + 128);
+            int v = static_cast<int>((vBuf[i] - 128) * factor + 128);
             uBuf[i] = static_cast<uint8_t>(u < 0 ? 0 : (u > 255 ? 255 : u));
-            vBuf[i] = static_cast<uint8_t>(v_ < 0 ? 0 : (v_ > 255 ? 255 : v_));
+            vBuf[i] = static_cast<uint8_t>(v < 0 ? 0 : (v > 255 ? 255 : v));
         }
     }
 
-    // ===== 4. 灰度图（U/V 置中性） =====
     if (filterGray) {
         memset(uBuf, 128, uvSize);
         memset(vBuf, 128, uvSize);
     }
 
-    // ===== 5. 水平翻转 =====
     if (filterHorizontalFlip) {
-        // 翻转 Y 平面
         for (int row = 0; row < height; ++row) {
             uint8_t* rowStart = yBuf + row * width;
             for (int col = 0; col < width / 2; ++col) {
                 std::swap(rowStart[col], rowStart[width - 1 - col]);
             }
         }
-        // 翻转 U 平面
         for (int row = 0; row < uvH; ++row) {
             uint8_t* rowStart = uBuf + row * uvW;
             for (int col = 0; col < uvW / 2; ++col) {
                 std::swap(rowStart[col], rowStart[uvW - 1 - col]);
             }
         }
-        // 翻转 V 平面
         for (int row = 0; row < uvH; ++row) {
             uint8_t* rowStart = vBuf + row * uvW;
             for (int col = 0; col < uvW / 2; ++col) {
@@ -287,9 +280,7 @@ void FFPlayerWindow::applyImageFilters(uint8_t* yBuf, uint8_t* uBuf, uint8_t* vB
         }
     }
 
-    // ===== 6. 垂直翻转 =====
     if (filterVerticalFlip) {
-        // 翻转 Y 平面
         for (int row = 0; row < height / 2; ++row) {
             uint8_t* topRow = yBuf + row * width;
             uint8_t* bottomRow = yBuf + (height - 1 - row) * width;
@@ -297,7 +288,6 @@ void FFPlayerWindow::applyImageFilters(uint8_t* yBuf, uint8_t* uBuf, uint8_t* vB
                 std::swap(topRow[col], bottomRow[col]);
             }
         }
-        // 翻转 U 平面
         for (int row = 0; row < uvH / 2; ++row) {
             uint8_t* topRow = uBuf + row * uvW;
             uint8_t* bottomRow = uBuf + (uvH - 1 - row) * uvW;
@@ -305,7 +295,6 @@ void FFPlayerWindow::applyImageFilters(uint8_t* yBuf, uint8_t* uBuf, uint8_t* vB
                 std::swap(topRow[col], bottomRow[col]);
             }
         }
-        // 翻转 V 平面
         for (int row = 0; row < uvH / 2; ++row) {
             uint8_t* topRow = vBuf + row * uvW;
             uint8_t* bottomRow = vBuf + (uvH - 1 - row) * uvW;
@@ -315,9 +304,7 @@ void FFPlayerWindow::applyImageFilters(uint8_t* yBuf, uint8_t* uBuf, uint8_t* vB
         }
     }
 
-    // ===== 7. 高斯模糊（对 Y 通道做轻量模糊） =====
     if (filterGaussian) {
-        // 使用简单的 3x3 均值滤波模拟高斯模糊
         std::vector<uint8_t> tempY(ySize);
         for (int row = 1; row < height - 1; ++row) {
             for (int col = 1; col < width - 1; ++col) {
@@ -330,19 +317,16 @@ void FFPlayerWindow::applyImageFilters(uint8_t* yBuf, uint8_t* uBuf, uint8_t* vB
                 tempY[row * width + col] = sum / 9;
             }
         }
-        // 复制边缘（保持边框不变）
         for (int col = 0; col < width; ++col) {
-            tempY[col] = yBuf[col];                          // 顶行
-            tempY[(height-1)*width + col] = yBuf[(height-1)*width + col];  // 底行
+            tempY[col] = yBuf[col];
+            tempY[(height - 1) * width + col] = yBuf[(height - 1) * width + col];
         }
         for (int row = 0; row < height; ++row) {
-            tempY[row*width] = yBuf[row*width];                      // 左列
-            tempY[row*width + width-1] = yBuf[row*width + width-1];  // 右列
+            tempY[row * width] = yBuf[row * width];
+            tempY[row * width + width - 1] = yBuf[row * width + width - 1];
         }
         memcpy(yBuf, tempY.data(), ySize);
     }
-
-    // ===== 8. 去噪（已移除 — 性能问题） =====
 }
 
 // ==================== 窗口模式切换 ====================
@@ -392,24 +376,31 @@ void FFPlayerWindow::connectSignals()
     // ===== 配置浮窗信号 — 图像滤镜/调节 =====
     connect(configWidget, &ConfigurationWidget::_grayCheckBox_toggled, this, [this](bool checked) {
         filterGray = checked;
+        if (isPaused()) refreshCurrentFrame();
     });
     connect(configWidget, &ConfigurationWidget::_gassianCheckBox_toggled, this, [this](bool checked) {
         filterGaussian = checked;
+        if (isPaused()) refreshCurrentFrame();
     });
     connect(configWidget, &ConfigurationWidget::_horizontalCheckBox_toggle, this, [this](bool checked) {
         filterHorizontalFlip = checked;
+        if (isPaused()) refreshCurrentFrame();
     });
     connect(configWidget, &ConfigurationWidget::_verticalCheckBox_toggled, this, [this](bool checked) {
         filterVerticalFlip = checked;
+        if (isPaused()) refreshCurrentFrame();
     });
     connect(configWidget, &ConfigurationWidget::_lightHorizontalSlider_valueChanged, this, [this](float value) {
         filterBrightness = static_cast<int>(value);
+        if (isPaused()) refreshCurrentFrame();
     });
     connect(configWidget, &ConfigurationWidget::_contrastHorizontalSlider_valueChanged, this, [this](float value) {
         filterContrast = static_cast<int>(value);
+        if (isPaused()) refreshCurrentFrame();
     });
     connect(configWidget, &ConfigurationWidget::_saturationHorizontalSlider_valueChanged, this, [this](float value) {
         filterSaturation = static_cast<int>(value);
+        if (isPaused()) refreshCurrentFrame();
     });
 }
 
@@ -423,7 +414,7 @@ void FFPlayerWindow::updateHeaderState()
     }
 
     const QString fileName = QString::fromStdString(url).section("/", -1);
-    ui->menuStatus->setText((playerEnd ? "播放结束" : "播放中") + QString(" · ") + fileName);
+    ui->menuStatus->setText((playerEnd ? "播放结束" : "播放中") + QString(" - ") + fileName);
 }
 
 void FFPlayerWindow::updateSpeedChip(int index)
@@ -442,7 +433,7 @@ void FFPlayerWindow::updateScreenModeChip(bool fullScreenMode)
 
 void FFPlayerWindow::updateListChip()
 {
-    ui->_toolFrame->setVideoListBtnText(playlistVisible ? "📋 关闭" : "📋 列表");
+    ui->_toolFrame->setVideoListBtnText(playlistVisible ? "列表 关闭" : "列表");
 }
 
 void FFPlayerWindow::setVideoListVisible(bool visible)
@@ -466,15 +457,26 @@ void FFPlayerWindow::screenShot(bool checked)
 {
     if (!checked) return;
 
+    if (lastYPlane.empty() || lastUPlane.empty() || lastVPlane.empty() || lastFrameWidth <= 0 || lastFrameHeight <= 0) {
+        ui->_toolFrame->setScreenShotText("失败");
+        ui->_toolFrame->setScreenShotChecked(false);
+        QTimer::singleShot(1000, [this]() {
+            ui->_toolFrame->setScreenShotText("截图");
+            ui->_toolFrame->setScreenShotEnable(true);
+        });
+        return;
+    }
+
     screenShotFlag = true;
     ui->_toolFrame->setScreenShotEnable(false);
+    refreshCurrentFrame();
     QTimer::singleShot(500, [this]() {
         if (screenShotFlag) {
             ui->_toolFrame->setScreenShotText("失败");
             screenShotFlag = false;
             ui->_toolFrame->setScreenShotChecked(false);
             QTimer::singleShot(1000, [this]() {
-                ui->_toolFrame->setScreenShotText("🖼 截图");
+                ui->_toolFrame->setScreenShotText("截图");
                 ui->_toolFrame->setScreenShotEnable(true);
             });
         }
@@ -520,6 +522,14 @@ void FFPlayerWindow::saveScreenShot(uint8_t *yBuf, uint8_t *uBuf, uint8_t *vBuf,
 
 void FFPlayerWindow::renderYUV(uint8_t *yBuf, uint8_t *uBuf, uint8_t *vBuf, int width, int height)
 {
+    const int ySize = width * height;
+    const int uvSize = ySize / 4;
+    lastFrameWidth = width;
+    lastFrameHeight = height;
+    lastYPlane.assign(yBuf, yBuf + ySize);
+    lastUPlane.assign(uBuf, uBuf + uvSize);
+    lastVPlane.assign(vBuf, vBuf + uvSize);
+
     // 在渲染前应用图像滤镜/调节
     applyImageFilters(yBuf, uBuf, vBuf, width, height);
 
@@ -599,6 +609,32 @@ void FFPlayerWindow::initVolumeSlider()
     ui->_toolFrame->initVolumeSlider();
 }
 
+bool FFPlayerWindow::openVideoFile(const QString &filePath)
+{
+    if (filePath.isEmpty()) {
+        return false;
+    }
+
+    const QFileInfo fileInfo(filePath);
+    if (!fileInfo.exists() || !fileInfo.isFile()) {
+        return false;
+    }
+
+    const QString absolutePath = fileInfo.absoluteFilePath();
+    addNewVideoToList(absolutePath);
+    sendStartEvent(absolutePath.toStdString());
+
+    QItemSelectionModel *selectionModel = ui->videoListView->selectionModel();
+    if (selectionModel) {
+        selectionModel->clearSelection();
+    }
+    for (auto it = itemHashTable.begin(); it != itemHashTable.end(); ++it) {
+        setItemFocus(it.key(), it.value() == absolutePath);
+    }
+
+    return true;
+}
+
 void FFPlayerWindow::sendVolumeEvent(int value)
 {
     const double volume = value * 1.0 / 100;
@@ -647,7 +683,7 @@ void FFPlayerWindow::on_addVideoBtn_clicked()
         return;
     }
 
-    addNewVideoToList(filePath);
+    openVideoFile(filePath);
 }
 
 void FFPlayerWindow::onFullScreen(bool checked)
@@ -881,7 +917,32 @@ void FFPlayerWindow::changePauseUI()
     ui->_toolFrame->setPauseBtnStyle();
     changeUIState(ui->_toolFrame);
     changeUIState(ui->glWidget);
+    refreshCurrentFrame();
     updateHeaderState();
+}
+
+void FFPlayerWindow::refreshCurrentFrame()
+{
+    if (lastYPlane.empty() || lastUPlane.empty() || lastVPlane.empty() || lastFrameWidth <= 0 || lastFrameHeight <= 0) {
+        return;
+    }
+
+    const int ySize = lastFrameWidth * lastFrameHeight;
+    const int uvSize = ySize / 4;
+    uint8_t *yBuf = new uint8_t[ySize];
+    uint8_t *uBuf = new uint8_t[uvSize];
+    uint8_t *vBuf = new uint8_t[uvSize];
+
+    memcpy(yBuf, lastYPlane.data(), ySize);
+    memcpy(uBuf, lastUPlane.data(), uvSize);
+    memcpy(vBuf, lastVPlane.data(), uvSize);
+
+    renderYUV(yBuf, uBuf, vBuf, lastFrameWidth, lastFrameHeight);
+}
+
+bool FFPlayerWindow::isPaused() const
+{
+    return ui->_toolFrame->isPaused();
 }
 
 bool FFPlayerWindow::addNewVideoToList(const QString &filePath)
@@ -970,7 +1031,7 @@ bool FFPlayerWindow::checkOnFrame()
 
 void FFPlayerWindow::setOnListLabel(const QString &text)
 {
-    ui->onListTabel->setText("正在播放：" + text);
+    ui->onListTabel->setText("正在播放: " + text);
     updateHeaderState();
 }
 
@@ -978,7 +1039,7 @@ void FFPlayerWindow::on_videoListView_doubleClicked(const QModelIndex &index)
 {
     QStandardItem *item = videoListModel->itemFromIndex(index);
     const QString selectedPath = itemHashTable[item];
-    sendStartEvent(selectedPath.toStdString());
+    openVideoFile(selectedPath);
 }
 
 void FFPlayerWindow::removeVideoFromList(QStandardItem *item)

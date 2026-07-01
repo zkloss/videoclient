@@ -12,6 +12,7 @@
 #include<QDir>
 #include<QListWidget>
 #include<QPushButton>
+#include<vector>
 
 
 namespace Ui {
@@ -38,6 +39,7 @@ public:
     ~FFPlayerWindow();
 
     void init(FFPlayerContext* playerCtx_);
+    bool openVideoFile(const QString &filePath);
 
 public slots:
     void renderYUV(uint8_t *yBuf, uint8_t *uBuf, uint8_t *vBuf, int width, int height);
@@ -110,6 +112,8 @@ private:
 
     // 图像滤镜处理
     void applyImageFilters(uint8_t* yBuf, uint8_t* uBuf, uint8_t* vBuf, int width, int height);
+    void refreshCurrentFrame();
+    bool isPaused() const;
 
     bool screenShotFlag = false;
 
@@ -152,6 +156,11 @@ private:
     int filterBrightness = 50;   // 0-100, 50=正常
     int filterContrast = 50;     // 0-100, 50=正常
     int filterSaturation = 50;   // 0-100, 50=正常
+    std::vector<uint8_t> lastYPlane;
+    std::vector<uint8_t> lastUPlane;
+    std::vector<uint8_t> lastVPlane;
+    int lastFrameWidth = 0;
+    int lastFrameHeight = 0;
 };
 
 #endif // FFPLAYERWINDOW_H

@@ -5,7 +5,6 @@
 #-------------------------------------------------
 
 QT       += core gui
-QT       +=network
 QT       += multimedia
 
 
@@ -67,8 +66,7 @@ SOURCES += \
     event/ffvolumeevent.cpp \
     event/ffstartevent.cpp \
     sonic/sonic.cpp \
-    event/ffspeedevent.cpp \
-    network/networkmanager.cpp
+    event/ffspeedevent.cpp
 
 HEADERS += \
     clock/globalclock.h \
@@ -108,8 +106,7 @@ HEADERS += \
     event/ffvolumeevent.h \
     event/ffstartevent.h \
     sonic/sonic.h \
-    event/ffspeedevent.h \
-    network/networkmanager.h
+    event/ffspeedevent.h
 
 FORMS += \
     ui/toolframe.ui \
@@ -175,4 +172,8 @@ RESOURCES += \
     image.qrc
 
 DISTFILES +=
+
+win32 {
+    RC_FILE += packaging/app.rc
+}
 

@@ -37,6 +37,7 @@ public:
     void setPauseBtnStyle();
     int getVolumeSliderValue();
     QString getPauseBtnText();
+    bool isPaused() const;
     void hideConfigurationBtn();
     void setSpeedIndex(int index);
 

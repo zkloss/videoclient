@@ -2,13 +2,8 @@
 #include"timer/fftimer.h"
 #include"queue/ffvframequeue.h"
 #include"ui/ffplayerwindow.h"
-#include"globalclock.h"
 #include<QMetaObject>
-#include<iomanip>
-#include"event/ffreadyevent.h"
-#include"queue/ffeventqueue.h"
 #include"player/ffplayercontext.h"
-#include"event/ffendevent.h"
 
 #define NOSYNC_THRESHOLD 10000
 
@@ -90,7 +85,6 @@ void FFVRender::initTimer(bool hasAudio_)
     timer = new FFTimer();
     timer->init(playerWindow, vDecoder, frmQueue, this, hasAudio_);
 }
-
 
 
 

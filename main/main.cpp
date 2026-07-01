@@ -4,7 +4,16 @@
 #include <QDebug>
 #include <QAudioOutput>
 #include <QBuffer>
-#include<QMetaType>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QMetaType>
+#include <QSettings>
+#include <QStringList>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <shellapi.h>
+#endif
 #include"queue/ffvpacketqueue.h"
 #include"render/ffarender.h"
 #include"render/ffvrender.h"
@@ -27,6 +36,45 @@ void registerType(){
     qRegisterMetaType<int64_t>("int64_t");
     qRegisterMetaType<uint8_t*>("uint8_t*");
     qRegisterMetaType<AVFrame*>("AVFrame*");
+}
+
+void registerVideoFileAssociations()
+{
+#ifdef Q_OS_WIN
+    const QString appPath = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+    const QString appName = QFileInfo(appPath).fileName();
+    const QString appKey = "HKEY_CURRENT_USER\\Software\\Classes\\Applications\\" + appName;
+    const QString command = "\"" + appPath + "\" \"%1\"";
+    const QString progId = "VideoClient.Video";
+    const QStringList extensions = {".mp4", ".avi", ".mkv", ".mov", ".ts", ".flv", ".wmv", ".m4v"};
+
+    QSettings appSettings(appKey, QSettings::NativeFormat);
+    appSettings.setValue(".", "VideoClient");
+    appSettings.setValue("FriendlyAppName", "VideoClient");
+
+    QSettings commandSettings(appKey + "\\shell\\open\\command", QSettings::NativeFormat);
+    commandSettings.setValue(".", command);
+
+    QSettings supportedTypes(appKey + "\\SupportedTypes", QSettings::NativeFormat);
+    for (const QString &ext : extensions) {
+        supportedTypes.setValue(ext, "");
+    }
+
+    QSettings progIdSettings("HKEY_CURRENT_USER\\Software\\Classes\\" + progId, QSettings::NativeFormat);
+    progIdSettings.setValue(".", "VideoClient Video File");
+
+    QSettings progIconSettings("HKEY_CURRENT_USER\\Software\\Classes\\" + progId + "\\DefaultIcon", QSettings::NativeFormat);
+    progIconSettings.setValue(".", "\"" + appPath + "\",0");
+
+    QSettings progCommandSettings("HKEY_CURRENT_USER\\Software\\Classes\\" + progId + "\\shell\\open\\command", QSettings::NativeFormat);
+    progCommandSettings.setValue(".", command);
+
+    for (const QString &ext : extensions) {
+        QSettings extSettings("HKEY_CURRENT_USER\\Software\\Classes\\" + ext + "\\OpenWithProgids", QSettings::NativeFormat);
+        extSettings.setValue(progId, "");
+    }
+
+#endif
 }
 
 static FFARender* aRender= nullptr;
@@ -121,11 +169,13 @@ int main(int argc, char *argv[]) {
     QApplication a(argc, argv);
     QIcon icon(":/picture/logo.png");
     a.setWindowIcon(icon);
+    registerVideoFileAssociations();
     util();
     playerWindow->show();
+    const QStringList arguments = QCoreApplication::arguments();
+    if (arguments.size() > 1) {
+        const QString filePath = QFileInfo(arguments.at(1)).absoluteFilePath();
+        playerWindow->openVideoFile(filePath);
+    }
     return a.exec();
 }
-
-
-
-
